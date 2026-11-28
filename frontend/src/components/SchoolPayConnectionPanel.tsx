@@ -51,7 +51,8 @@ export function SchoolPayConnectionPanel() {
       const result = await connectSchoolPay({ schoolCode: schoolCode.trim(), apiPassword, environment })
       setConnection(result)
       setApiPassword('')
-      notify('SchoolPay credentials were saved and the connection test completed.', 'success', 'SchoolPay connected')
+      if (result.status === 'Connected') notify('SchoolPay credentials were saved and the connection test completed.', 'success', 'SchoolPay connected')
+      else notify(result.lastError || 'SchoolPay did not confirm a successful connection.', 'warning', 'SchoolPay connection needs attention')
     } catch (err) {
       const message = err instanceof Error ? err.message : 'SchoolPay connection failed.'
       setError(message)
