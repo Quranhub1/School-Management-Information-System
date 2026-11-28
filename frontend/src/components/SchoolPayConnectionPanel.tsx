@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { connectSchoolPay, getSchoolPayConnection, type SchoolPayConnectionStatus } from '../api/schoolpay'
+import { notify } from './GlobalNotifications'
 
 const formatDate = (value?: string | null) => value
   ? new Date(value).toLocaleString()
@@ -28,7 +29,9 @@ export function SchoolPayConnectionPanel() {
       if (status.schoolCode) setSchoolCode(status.schoolCode)
       if (status.baseUrl?.includes('uatpaymentapi')) setEnvironment('uat')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load SchoolPay connection status.')
+      const message = err instanceof Error ? err.message : 'Unable to load SchoolPay connection status.'
+      setError(message)
+      notify(message, 'error', 'SchoolPay status unavailable')
     } finally {
       setLoading(false)
     }
@@ -40,6 +43,7 @@ export function SchoolPayConnectionPanel() {
     event.preventDefault()
     setConnecting(true)
     setError('')
+    notify('Contacting SchoolPay and validating the supplied credentials.', 'info', 'Connecting to SchoolPay')
     setConnection(current => current ? { ...current, status: 'Connecting', lastError: null } : {
       configured: true, status: 'Connecting', schoolCode, baseUrl: null, lastTestedAt: null, lastSyncAt: null, lastError: null,
     })
@@ -47,8 +51,11 @@ export function SchoolPayConnectionPanel() {
       const result = await connectSchoolPay({ schoolCode: schoolCode.trim(), apiPassword, environment })
       setConnection(result)
       setApiPassword('')
+      notify('SchoolPay credentials were saved and the connection test completed.', 'success', 'SchoolPay connected')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'SchoolPay connection failed.')
+      const message = err instanceof Error ? err.message : 'SchoolPay connection failed.'
+      setError(message)
+      notify(message, 'error', 'SchoolPay connection failed')
       await refresh()
       setApiPassword('')
     } finally {
