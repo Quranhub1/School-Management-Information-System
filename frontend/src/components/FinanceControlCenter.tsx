@@ -20,15 +20,11 @@ import {
 } from '../api/finance'
 import { formatCurrency, SYSTEM_CURRENCY, SYSTEM_LOCALE } from '../lib/currency'
 import { useOptionalInstitutionSettings } from './InstitutionSettingsContext'
+import { SchoolPayConnectionPanel } from './SchoolPayConnectionPanel'
 
 const money = (value: number) => formatCurrency(Number(value) || 0)
 
 type Props = { onNavigate: (tab: 'student-accounts' | 'collections' | 'fees' | 'reports' | 'accounting') => void }
-
-const channelCards = [
-  { name: 'SchoolPay', detail: 'Official school payment provider. Live processing requires the provider API credentials.', icon: 'SP', status: 'Setup pending' },
-  { name: 'Manual payments', detail: 'Record verified cash, bank and mobile-money receipts in the school finance ledger.', icon: 'MN', status: 'Available' },
-]
 
 export function FinanceControlCenter({ onNavigate }: Props) {
   useOptionalInstitutionSettings()
@@ -249,20 +245,7 @@ export function FinanceControlCenter({ onNavigate }: Props) {
         </section>
       </div>
 
-      <section className="finance-surface">
-        <div className="finance-surface-heading">
-          <div><span className="eyebrow">SUPPORTED PAYMENT CHANNELS</span><h3>SchoolPay and manual payments</h3></div>
-        </div>
-        <div className="finance-channel-grid">
-          {channelCards.map(channel => (
-            <div className="finance-channel-card" key={channel.name} aria-disabled="true">
-              <span className="finance-channel-icon">{channel.icon}</span>
-              <div><strong>{channel.name}</strong><small>{channel.detail}</small></div>
-              <span className="finance-channel-status">{channel.status}</span>
-            </div>
-          ))}
-        </div>
-      </section>
+      <SchoolPayConnectionPanel />
 
     </section>
   )
