@@ -1120,3 +1120,29 @@
   text-transform: uppercase;
   letter-spacing: .025em;
 }
+
+
+/* Fixed live payment ticker for the Finance control centre. */
+.finance-control-center { padding-bottom: 58px; }
+.finance-payment-ticker {
+  position: fixed; z-index: 900; right: 0; bottom: 0; left: 0;
+  display: flex; align-items: center; gap: 16px; min-height: 42px;
+  padding: 0 18px; border-top: 1px solid var(--smis-border, #dbe3ea);
+  background: var(--smis-surface, #fff); color: var(--smis-text, #17212b);
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, .08);
+}
+.finance-payment-ticker-label { flex: 0 0 auto; color: var(--smis-primary, #176b43); font-size: 10px; font-weight: 800; letter-spacing: .09em; white-space: nowrap; }
+.finance-payment-ticker-viewport { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.finance-payment-ticker-track { display: inline-flex; align-items: center; gap: 34px; min-width: max-content; animation: finance-payment-ticker-scroll 42s linear infinite; }
+.finance-payment-ticker:hover .finance-payment-ticker-track { animation-play-state: paused; }
+.finance-payment-ticker-item { display: inline-flex; align-items: center; gap: 9px; color: var(--smis-text-muted, #64748b); font-size: 11px; white-space: nowrap; }
+.finance-payment-ticker-item strong { color: var(--smis-text, #17212b); font-weight: 750; }
+.finance-payment-ticker-item > span:nth-child(1) { color: var(--smis-primary, #176b43); font-weight: 700; }
+.finance-payment-ticker-empty { color: var(--smis-text-muted, #64748b); font-size: 11px; }
+@keyframes finance-payment-ticker-scroll { from { transform: translateX(100vw); } to { transform: translateX(-100%); } }
+@media (max-width: 640px) {
+  .finance-payment-ticker { gap: 9px; min-height: 40px; padding: 0 10px; }
+  .finance-payment-ticker-label { font-size: 9px; }
+  .finance-payment-ticker-track { gap: 22px; animation-duration: 34s; }
+}
+@media (prefers-reduced-motion: reduce) { .finance-payment-ticker-track { animation: none; transform: none; } }
