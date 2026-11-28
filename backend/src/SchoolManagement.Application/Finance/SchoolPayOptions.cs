@@ -14,7 +14,7 @@ public sealed class SchoolPayOptions
     public string SchoolCode { get; set; } = string.Empty;
     public string ApiPassword { get; set; } = string.Empty;
     public bool ReconciliationEnabled { get; set; }
-    public int ReconciliationIntervalMinutes { get; set; } = 360;
+    public int ReconciliationIntervalMinutes { get; set; } = 15;
     public int ReconciliationLookbackDays { get; set; } = 7;
     public string SuccessRedirectUrl { get; set; } = string.Empty;
     public string FailureRedirectUrl { get; set; } = string.Empty;
