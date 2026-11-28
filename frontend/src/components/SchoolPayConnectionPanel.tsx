@@ -16,9 +16,10 @@ export function SchoolPayConnectionPanel() {
   const [error, setError] = useState('')
 
   const callbackUrl = useMemo(() => {
-    const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') || window.location.origin
-    return `${apiBase}/api/schoolpay/webhook`
+    const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '')
+    return apiBase ? `${apiBase}/api/schoolpay/webhook` : 'Set VITE_API_BASE_URL to the public HTTPS SMIS API URL'
   }, [])
+  const callbackReady = callbackUrl.startsWith('https://')
 
   async function refresh() {
     try {
@@ -106,7 +107,7 @@ export function SchoolPayConnectionPanel() {
       <div className="schoolpay-webhook-url">
         <span>Webhook callback endpoint</span>
         <code>{callbackUrl}</code>
-        <small>Register this HTTPS endpoint in the SchoolPay school portal and ask SchoolPay to enable webhook delivery. Transaction Sync remains the recovery mechanism for missed notifications.</small>
+        <small>{callbackReady ? 'Register this HTTPS endpoint in the SchoolPay school portal and ask SchoolPay to enable webhook delivery. Transaction Sync remains the recovery mechanism for missed notifications.' : 'Webhook delivery requires a publicly reachable HTTPS backend URL. Configure VITE_API_BASE_URL before registering the callback. Transaction Sync can still recover missed notifications.'}</small>
       </div>
       <p className="finance-muted">The API password is encrypted by the SMIS backend and is never returned to the browser. Connection status changes to Connected only after a successful authenticated request to SchoolPay.</p>
     </section>
