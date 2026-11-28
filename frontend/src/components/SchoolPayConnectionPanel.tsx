@@ -1,4 +1,5 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import type { FormEvent } from 'react'
 import { connectSchoolPay, getSchoolPayConnection, type SchoolPayConnectionStatus } from '../api/schoolpay'
 
 const formatDate = (value?: string | null) => value
