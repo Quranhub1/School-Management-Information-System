@@ -145,6 +145,7 @@ var allowedOrigins = builder.Configuration.GetSection("AllowedOrigins").Get<stri
  // a separately hosted desktop/web shell) must be explicitly listed in AllowedOrigins.
 builder.Services.AddCors(options => { options.AddDefaultPolicy(policy => { if (allowedOrigins.Length > 0) policy.WithOrigins(allowedOrigins); policy.AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(SchoolManagement.Api.Middleware.CorrelationIdMiddleware.HeaderName); }); });
 builder.Services.AddApplication();
+builder.Services.AddSingleton<SchoolPayConnectionStore>();
 builder.Services.AddScoped<PaymentReceiptEmailService>();
 builder.Services.AddHostedService<PaymentReceiptEmailWorker>();
 builder.Services.Configure<SchoolPayOptions>(builder.Configuration.GetSection(SchoolPayOptions.SectionName));

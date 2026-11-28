@@ -3,11 +3,12 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using SchoolManagement.Application.Authorization;
 using SchoolManagement.Application.Administration;
 using SchoolManagement.Application.Finance;
 using SchoolManagement.Infrastructure.Persistence;
+using SchoolManagement.Api.Services;
+using System.Net.Http.Headers;
 
 namespace SchoolManagement.Api.Controllers;
 
@@ -16,10 +17,64 @@ namespace SchoolManagement.Api.Controllers;
 [Authorize(Policy = AuthorizationPolicies.FinanceOperations)]
 public sealed class SchoolPayController(
     ISchoolPayService schoolPay,
-    IOptions<SchoolPayOptions> schoolPayOptions,
+    SchoolPayConnectionStore schoolPayConnections,
+    IHttpClientFactory httpClientFactory,
     SchoolManagementDbContext db,
     InstitutionSettingsService institutionSettings) : ControllerBase
 {
+
+    [HttpGet("configuration")]
+    public async Task<IActionResult> GetConfiguration(CancellationToken ct) => Ok(await schoolPayConnections.GetStatusAsync(ct));
+
+    [HttpPost("connect")]
+    public async Task<IActionResult> Connect([FromBody] SchoolPayConnectRequest request, CancellationToken ct)
+    {
+        var schoolCode = request.SchoolCode?.Trim();
+        var password = request.ApiPassword;
+        var baseUrl = (request.Environment ?? "production").Trim().ToLowerInvariant() switch
+        {
+            "production" => "https://schoolpay.co.ug/paymentapi",
+            "uat" => "https://schoolpaytest.servicecops.com/uatpaymentapi",
+            _ => null
+        };
+        if (string.IsNullOrWhiteSpace(schoolCode) || !schoolCode.All(char.IsDigit)) return BadRequest(new { message = "Enter the numeric SchoolPay school code." });
+        if (string.IsNullOrWhiteSpace(password) || password.Length > 500) return BadRequest(new { message = "Enter the SchoolPay transactions API password." });
+        if (baseUrl is null) return BadRequest(new { message = "Choose a supported SchoolPay environment." });
+
+        await schoolPayConnections.SavePendingAsync(schoolCode, password, baseUrl, ct);
+        try
+        {
+            var localDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(3)).ToString("yyyy-MM-dd");
+            var hash = SchoolPaySyncHash.Compute(schoolCode, localDate, password);
+            var url = $"{baseUrl}/AndroidRS/SyncSchoolTransactions/{schoolCode}/{localDate}/{hash}";
+            var client = httpClientFactory.CreateClient(nameof(SchoolPayController));
+            client.Timeout = TimeSpan.FromSeconds(25);
+            client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            using var response = await client.GetAsync(url, ct);
+            if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"SchoolPay returned HTTP {(int)response.StatusCode}.");
+            using var payload = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+            if (!payload.RootElement.TryGetProperty("returnCode", out var returnCode) || !int.TryParse(returnCode.ToString(), out var code) || code != 0)
+            {
+                var message = payload.RootElement.TryGetProperty("returnMessage", out var returnMessage) ? returnMessage.ToString() : "SchoolPay did not accept the connection credentials.";
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(message) ? "SchoolPay did not accept the connection credentials." : message);
+            }
+            await schoolPayConnections.SetTestResultAsync(true, null, ct);
+            return Ok(await schoolPayConnections.GetStatusAsync(ct));
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            const string message = "SchoolPay connection timed out. Check the network and credentials.";
+            await schoolPayConnections.SetTestResultAsync(false, message, CancellationToken.None);
+            return StatusCode(StatusCodes.Status504GatewayTimeout, new { message, status = await schoolPayConnections.GetStatusAsync(CancellationToken.None) });
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or JsonException)
+        {
+            var message = ex is HttpRequestException ? "Could not reach SchoolPay. Check internet access and try again." : ex.Message;
+            await schoolPayConnections.SetTestResultAsync(false, message, CancellationToken.None);
+            return BadRequest(new { message, status = await schoolPayConnections.GetStatusAsync(CancellationToken.None) });
+        }
+    }
+
     [HttpPost("webhook")]
     [AllowAnonymous]
     public async Task<IActionResult> ReceiveNotification([FromBody] SchoolPayWebhookRequest request, CancellationToken cancellationToken)
@@ -39,10 +94,10 @@ public sealed class SchoolPayController(
             return BadRequest("SchoolPay source payment channel is required.");
         if (payment.Amount <= 0) return BadRequest("Payment amount must be greater than zero.");
 
-        var options = schoolPayOptions.Value;
-        if (!options.Enabled)
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, "SchoolPay processing is not enabled for this environment.");
-        if (!SchoolPayWebhookSignatureValidator.IsValid(request.Signature, options.WebhookSecret, payment.SchoolPayReceiptNumber))
+        var credentials = await schoolPayConnections.GetCredentialsAsync(cancellationToken);
+        if (credentials is null || !credentials.Enabled)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, "SchoolPay processing is not connected.");
+        if (!SchoolPayWebhookSignatureValidator.IsValid(request.Signature, credentials.ApiPassword, payment.SchoolPayReceiptNumber))
             return Unauthorized("SchoolPay webhook signature is invalid or not configured.");
 
         if (!string.Equals(payment.TransactionCompletionStatus, "Completed", StringComparison.OrdinalIgnoreCase))
@@ -164,3 +219,5 @@ public sealed record SchoolPayWebhookPayment(
     string? StudentRegistrationNumber,
     string? StudentName,
     string? TransactionCompletionStatus);
+
+public sealed record SchoolPayConnectRequest(string? SchoolCode, string? ApiPassword, string? Environment);

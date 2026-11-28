@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using SchoolManagement.Application.Finance;
 using SchoolManagement.Application.Administration;
 using SchoolManagement.Infrastructure.Persistence;
+using SchoolManagement.Api.Services;
 
 namespace SchoolManagement.Api.BackgroundServices;
 
@@ -16,6 +17,7 @@ public sealed class SchoolPayReconciliationWorker(
     IHttpClientFactory httpClientFactory,
     IServiceScopeFactory scopeFactory,
     IOptionsMonitor<SchoolPayOptions> optionsMonitor,
+    SchoolPayConnectionStore connectionStore,
     ILogger<SchoolPayReconciliationWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -24,31 +26,37 @@ public sealed class SchoolPayReconciliationWorker(
 
         while (!stoppingToken.IsCancellationRequested)
         {
-            var options = optionsMonitor.CurrentValue;
-            if (options.Enabled && options.ReconciliationEnabled)
+            var configuredOptions = optionsMonitor.CurrentValue;
+            var savedCredentials = await connectionStore.GetCredentialsAsync(stoppingToken);
+            if (savedCredentials is { Enabled: true })
             {
-                if (string.IsNullOrWhiteSpace(options.SchoolCode) || string.IsNullOrWhiteSpace(options.ApiPassword))
+                var options = new SchoolPayOptions
                 {
-                    logger.LogWarning("SchoolPay reconciliation is enabled but SchoolCode or ApiPassword is not configured.");
+                    Enabled = true,
+                    ReconciliationEnabled = true,
+                    SchoolCode = savedCredentials.SchoolCode,
+                    ApiPassword = savedCredentials.ApiPassword,
+                    BaseUrl = savedCredentials.BaseUrl,
+                    ReconciliationIntervalMinutes = configuredOptions.ReconciliationIntervalMinutes,
+                    ReconciliationLookbackDays = configuredOptions.ReconciliationLookbackDays,
+                    RequestTimeoutSeconds = configuredOptions.RequestTimeoutSeconds
+                };
+                try
+                {
+                    await ReconcileAsync(options, stoppingToken);
+                    await connectionStore.SetLastSyncAsync(DateTimeOffset.UtcNow, stoppingToken);
                 }
-                else
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
-                    try
-                    {
-                        await ReconcileAsync(options, stoppingToken);
-                    }
-                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-                    {
-                        break;
-                    }
-                    catch (Exception ex)
-                    {
-                        logger.LogError(ex, "SchoolPay transaction reconciliation failed.");
-                    }
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "SchoolPay transaction reconciliation failed.");
                 }
             }
 
-            var interval = TimeSpan.FromMinutes(Math.Clamp(options.ReconciliationIntervalMinutes, 5, 1440));
+            var interval = TimeSpan.FromMinutes(Math.Clamp(configuredOptions.ReconciliationIntervalMinutes, 5, 1440));
             await Task.Delay(interval, stoppingToken);
         }
     }

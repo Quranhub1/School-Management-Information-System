@@ -2,7 +2,7 @@
 
 **Repository:** `Quranhub1/School-Management-Information-System`  
 **Target branch:** `main`  
-**Status:** Preparation approved; provider access pending  
+**Status:** Accountant-managed connection setup implemented on `feat/schoolpay-accountant-connection`; live provider access and UAT still pending  
 **Institution:** Kampala School of Health Sciences (KSHS)  
 **Currency:** UGX
 
@@ -15,7 +15,7 @@ The approved SMIS payment sources are exactly:
 
 Do not add separate MTN, Airtel, bank-transfer or card gateway integrations. Keep the provider channel as transaction metadata, separate from the source classification. Both sources must post through the existing central Payments, PaymentAllocations and student ledger workflows. The canonical Payments record stores `PaymentSource` as `SchoolPay` or `Manual`, independently of the tender method. The SchoolPay notification inbox also stores the provider-reported `Channel` (for example MTN, Airtel or bank transfer) without creating a separate integration. Existing mobile-money transaction rows are legacy records; staff-entered external references must not be accepted as proof of a provider payment.
 
-The webhook validator uses the documented SHA-256 digest of the exact SchoolPay API password plus the SchoolPay receipt number. Configure `SchoolPay:WebhookSecret` with the exact password SchoolPay specifies for this webhook signature contract, delivered through deployment secrets (not source control). The callback must include a `PAID` status and valid signature before SMIS posts it. Confirm the payload field names and password assignment with SchoolPay during UAT.
+The webhook validator uses the documented SHA-256 digest of the exact SchoolPay transactions API password plus the SchoolPay receipt number. The accountant-managed connection stores that password protected on the backend and uses it for webhook signature verification. The callback must include a completed status and valid signature before SMIS posts it. Confirm the payload field names and password assignment with SchoolPay during UAT.
 
 > This is an implementation plan, not evidence that SchoolPay is connected or that any live payment has been processed. KSHS has its SchoolPay school code, but API credentials and test access have not yet been supplied. Provider confirmation of student/fee synchronisation is also pending.
 
@@ -31,7 +31,17 @@ The webhook validator uses the documented SHA-256 digest of the exact SchoolPay 
 | Fee-category mapping | Not confirmed | Provider payment data cannot yet be safely allocated to tuition, guild and other fee accounts |
 | Webhook activation/subscription | Not confirmed | Real-time notification availability is unknown |
 
-No secrets, passwords, private keys or production identifiers should be committed to Git. Credentials belong in backend environment configuration or the deployment secret store.
+No secrets, passwords, private keys or production identifiers should be committed to Git. The accountant-facing setup stores the SchoolPay transactions API password encrypted with ASP.NET Core Data Protection in the SMIS server's local application-data directory. The Data Protection key ring must remain persistent and backed up securely. Never store credentials in frontend storage, logs or Git.
+
+## Implementation update — accountant-managed connection
+
+The implementation branch adds a SchoolPay connection panel to the Finance control center. An authorised Finance user enters the numeric SchoolPay school code and transactions API password, selects Production or UAT, and saves. The backend then performs a real authenticated Transactions Sync API request for the current Uganda-local date. The UI reports **Connected** only when the provider returns a successful response; otherwise it reports **Connection failed** and shows a safe diagnostic.
+
+The password is protected server-side with ASP.NET Core Data Protection and is never returned to the frontend. The saved credentials are used by webhook signature verification and the scheduled Sync API reconciliation worker. The worker imports confirmed transactions through the existing finance posting service. Adhoc payment registration and mobile-money debit initiation remain out of scope.
+
+The Finance screen displays the callback endpoint. Webhook delivery still requires a publicly reachable HTTPS API URL, registration in the SchoolPay portal, and SchoolPay activation. Scheduled Sync API polling is retained because SchoolPay documents webhook delivery as a single attempt.
+
+This implementation is not proof of a live KSHS connection. It must be tested with KSHS-issued credentials in UAT, with a controlled payment and finance reconciliation, before production activation. The current server-local credential store is designed for this single-instance SMIS deployment; a future multi-instance deployment must move the protected settings to shared persistent storage.
 
 ## 2. Repository baseline observed on main
 
