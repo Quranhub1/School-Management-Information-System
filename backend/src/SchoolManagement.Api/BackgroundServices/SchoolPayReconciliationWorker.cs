@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using SchoolManagement.Application.Finance;
 using SchoolManagement.Application.Administration;
 using SchoolManagement.Infrastructure.Persistence;
+using SchoolManagement.Api.Services;
 
 namespace SchoolManagement.Api.BackgroundServices;
 
