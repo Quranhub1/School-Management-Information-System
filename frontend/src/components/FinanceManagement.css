@@ -1146,3 +1146,44 @@
   .finance-payment-ticker-track { gap: 22px; animation-duration: 34s; }
 }
 @media (prefers-reduced-motion: reduce) { .finance-payment-ticker-track { animation: none; transform: none; } }
+
+
+/* The live payment strip is clipped to the viewport; its moving text must never
+   increase the document width or create a horizontal page scrollbar. */
+.finance-payment-ticker {
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: 100vw;
+  min-width: 0;
+  overflow: hidden;
+}
+.finance-payment-ticker-label {
+  max-width: 38vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.finance-payment-ticker-viewport {
+  width: 0;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+.finance-payment-ticker-track,
+.finance-payment-ticker-item {
+  flex-shrink: 0;
+}
+@media (max-width: 420px) {
+  .finance-payment-ticker {
+    gap: 7px;
+    padding-inline: 7px;
+  }
+  .finance-payment-ticker-label {
+    max-width: 31vw;
+    font-size: 8px;
+    letter-spacing: .04em;
+  }
+  .finance-payment-ticker-item {
+    gap: 6px;
+    font-size: 10px;
+  }
+}
