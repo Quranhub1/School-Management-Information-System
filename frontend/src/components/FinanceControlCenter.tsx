@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   getAccountsOverviewPayments,
   getBankReconciliations,
@@ -34,6 +34,8 @@ export function FinanceControlCenter({ onNavigate }: Props) {
   const [bankReconciliations, setBankReconciliations] = useState<BankReconciliation[]>([])
   const [budgetRows, setBudgetRows] = useState<BudgetVsActualRow[]>([])
   const [payments, setPayments] = useState<AccountsOverviewPayment[]>([])
+  const [tickerPayments, setTickerPayments] = useState<AccountsOverviewPayment[]>([])
+  const seenPaymentIds = useRef<Set<string> | null>(null)
   const [feeStructures, setFeeStructures] = useState<FeeStructure[]>([])
   const [outstandingCount, setOutstandingCount] = useState(0)
   const [overdueAmount, setOverdueAmount] = useState(0)
@@ -62,7 +64,11 @@ export function FinanceControlCenter({ onNavigate }: Props) {
     if (b.status === 'fulfilled') setBankReconciliations(b.value); else failures++
     if (o.status === 'fulfilled') setOutstandingCount(new Set(o.value.map(item => item.studentId)).size); else failures++
     if (overdueResult.status === 'fulfilled') setOverdueAmount(overdueResult.value.totalOutstanding); else failures++
-    if (p.status === 'fulfilled') setPayments(p.value); else failures++
+    if (p.status === 'fulfilled') {
+      setPayments(p.value)
+      setTickerPayments(p.value.slice(0, 10))
+      seenPaymentIds.current = new Set(p.value.map(payment => payment.id))
+    } else failures++
     if (fees.status === 'fulfilled') setFeeStructures(fees.value); else failures++
     if (budgets.status === 'fulfilled') {
       const first = budgets.value[0]
@@ -77,6 +83,26 @@ export function FinanceControlCenter({ onNavigate }: Props) {
   }
 
   useEffect(() => { void load() }, [systemCurrency])
+
+  useEffect(() => {
+    let active = true
+    const pollPayments = async () => {
+      try {
+        const latest = await getAccountsOverviewPayments()
+        if (!active) return
+        const previousIds = seenPaymentIds.current
+        if (!previousIds || latest.some(payment => !previousIds.has(payment.id))) {
+          setTickerPayments(latest.slice(0, 10))
+        }
+        seenPaymentIds.current = new Set(latest.map(payment => payment.id))
+        setPayments(latest)
+      } catch {
+        // Keep the last successful ticker data visible during temporary API interruptions.
+      }
+    }
+    const interval = window.setInterval(() => { void pollPayments() }, 15000)
+    return () => { active = false; window.clearInterval(interval) }
+  }, [])
 
   const overdue = overdueAmount
 
@@ -244,6 +270,22 @@ export function FinanceControlCenter({ onNavigate }: Props) {
         </section>
       </div>
 
+      <div className="finance-payment-ticker" role="status" aria-label="Live payment updates">
+        <span className="finance-payment-ticker-label">LIVE PAYMENT UPDATES</span>
+        <div className="finance-payment-ticker-viewport">
+          <div className="finance-payment-ticker-track">
+            {tickerPayments.map(payment => (
+              <span className="finance-payment-ticker-item" key={payment.id}>
+                <strong>{payment.studentName || 'Student'}</strong>
+                <span>{money(payment.amount)} {payment.currency || SYSTEM_CURRENCY}</span>
+                <span>{payment.paymentMethod || 'Payment'}</span>
+                <span>{payment.receiptNumber || 'Receipt pending'}</span>
+              </span>
+            ))}
+            {!tickerPayments.length && <span className="finance-payment-ticker-empty">Awaiting posted payments — SchoolPay and manual collections will appear here.</span>}
+          </div>
+        </div>
+      </div>
     </section>
   )
 }
