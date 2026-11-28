@@ -278,7 +278,8 @@ export function FinanceControlCenter({ onNavigate }: Props) {
               <span className="finance-payment-ticker-item" key={payment.id}>
                 <strong>{payment.studentName || 'Student'}</strong>
                 <span>{money(payment.amount)} {payment.currency || SYSTEM_CURRENCY}</span>
-                <span>{payment.paymentMethod || 'Payment'}</span>
+                <span>{payment.paymentSource || 'Payment'}</span>
+                <span>{payment.sourceChannel || payment.paymentMethod || 'Payment method not specified'}</span>
                 <span>{payment.receiptNumber || 'Receipt pending'}</span>
               </span>
             ))}
