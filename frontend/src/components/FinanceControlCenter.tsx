@@ -20,7 +20,6 @@ import {
 } from '../api/finance'
 import { formatCurrency, SYSTEM_CURRENCY, SYSTEM_LOCALE } from '../lib/currency'
 import { useOptionalInstitutionSettings } from './InstitutionSettingsContext'
-import { SchoolPayConnectionPanel } from './SchoolPayConnectionPanel'
 
 const money = (value: number) => formatCurrency(Number(value) || 0)
 
@@ -244,8 +243,6 @@ export function FinanceControlCenter({ onNavigate }: Props) {
           </div>
         </section>
       </div>
-
-      <SchoolPayConnectionPanel />
 
     </section>
   )
