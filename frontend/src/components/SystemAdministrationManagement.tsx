@@ -6,6 +6,7 @@ import { BackupRestore } from './BackupRestore'
 import { notify } from './GlobalNotifications'
 import { LibraryIntegrations } from './LibraryIntegrations'
 import { OfflineSyncCenter } from './OfflineSyncCenter'
+import { SchoolPayConnectionPanel } from './SchoolPayConnectionPanel'
 
 type SystemAdministrationManagementProps = {
   activeSubsection?: string | null
@@ -16,7 +17,7 @@ const tools = [
   { key: 'logs', title: 'Audit logs', description: 'Review recorded account and data-change activity.', icon: FileSearch },
   { key: 'backups', title: 'Backups & recovery', description: 'Check backup and recovery readiness for the system database.', icon: Archive },
   { key: 'settings', title: 'System settings', description: 'Review system-level configuration and security controls.', icon: Settings2 },
-  { key: 'plugins', title: 'Plugins', description: 'Configure connected library platforms such as Koha and DSpace.', icon: Settings2 },
+  { key: 'plugins', title: 'Plugins', description: 'Configure payment providers and connected library platforms.', icon: Settings2 },
   { key: 'sync', title: 'Offline sync', description: 'Review blocked offline operations, conflicts and device audit exports.', icon: Activity },
 ]
 
@@ -66,7 +67,7 @@ export function SystemAdministrationManagement({ activeSubsection, onNavigate }:
       <button className={selected === 'sync' ? 'active' : ''} aria-current={selected === 'sync' ? 'page' : undefined} onClick={() => onNavigate('system-administration', 'sync')}>Offline sync</button>
     </nav>
 
-    {selected === 'sync' ? <OfflineSyncCenter /> : selected === 'plugins' ? <LibraryIntegrations canManage /> : selected === 'logs' ? <AuditLogManagement /> : selected === 'backups' ? (
+    {selected === 'sync' ? <OfflineSyncCenter /> : selected === 'plugins' ? <><SchoolPayConnectionPanel /><LibraryIntegrations canManage /></> : selected === 'logs' ? <AuditLogManagement /> : selected === 'backups' ? (
       <BackupRestore />
     ) : selected === 'settings' ? (
       <section className="panel" aria-labelledby="system-settings-title">
